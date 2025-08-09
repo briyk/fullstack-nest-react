@@ -1,0 +1,25 @@
+### Health Check
+GET http://localhost:3000
+
+### Sign Up
+POST http://localhost:3000/auth/signup
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "name": "Test User",
+  "password": "SecurePass123!"
+}
+
+### Sign In
+POST http://localhost:3000/auth/signin
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "SecurePass123!"
+}
+
+### Get Profile (Protected)
+GET http://localhost:3000/auth/profile
+Authorization: Bearer <your-jwt-token>

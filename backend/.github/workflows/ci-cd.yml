@@ -1,0 +1,119 @@
+name: Backend CI/CD
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/**'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/**'
+
+env:
+  NODE_VERSION: '18'
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    services:
+      mongodb:
+        image: mongo:6.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand(\"ping\").ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'yarn'
+        cache-dependency-path: backend/yarn.lock
+
+    - name: Install dependencies
+      working-directory: ./backend
+      run: yarn install --frozen-lockfile
+
+    - name: Generate Prisma client
+      working-directory: ./backend
+      run: yarn prisma generate
+
+    - name: Run tests
+      working-directory: ./backend
+      run: yarn test
+      env:
+        DATABASE_URL: mongodb://localhost:27017/test
+
+    - name: Run e2e tests
+      working-directory: ./backend
+      run: yarn test:e2e
+      env:
+        DATABASE_URL: mongodb://localhost:27017/test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'yarn'
+        cache-dependency-path: backend/yarn.lock
+
+    - name: Install dependencies
+      working-directory: ./backend
+      run: yarn install --frozen-lockfile
+
+    - name: Generate Prisma client
+      working-directory: ./backend
+      run: yarn prisma generate
+
+    - name: Build application
+      working-directory: ./backend
+      run: yarn build
+
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: backend-build
+        path: backend/dist/
+        retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+
+    steps:
+    - name: Download build artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: backend-build
+        path: backend/dist/
+
+    - name: Deploy to production
+      run: |
+        echo "Deploying to production server..."
+        echo "This is where you would add your deployment commands"
+        echo "Examples:"
+        echo "- Deploy to VPS using rsync"
+        echo "- Deploy to cloud platform (Heroku, Railway, etc.)"
+        echo "- Deploy to Docker container"
+        echo "- Deploy to Kubernetes cluster"
